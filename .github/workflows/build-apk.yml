@@ -23,6 +23,12 @@ jobs:
       - name: Strip INTERNET permission
         run: sed -i '/android.permission.INTERNET/d' android/app/src/main/AndroidManifest.xml
 
+      # Izin kamera untuk scan QR (tetap tanpa izin internet)
+      - name: Add CAMERA permission
+        run: |
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -n "CAMERA\|INTERNET" android/app/src/main/AndroidManifest.xml
+
       # Blok screenshot / screen recording / preview di recent apps
       - name: Enable FLAG_SECURE
         run: |

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: mediastream:; connect-src https:;">
+<title>Pendamping Cold Wallet (online)</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<main>
+<h1>Pendamping Cold Wallet</h1>
+<p class="sub">Dipakai di perangkat online. Halaman ini tidak pernah memegang kunci: hanya membuat transaksi mentah dan mengirim hasil tanda tangan.</p>
+
+<div class="card">
+  <h2>1. Buat transaksi</h2>
+  <label for="chain">Jaringan</label><select id="chain"></select>
+  <label for="rpc">RPC (bisa diganti kalau mati)</label><input id="rpc" spellcheck="false">
+  <label for="from">Alamat cold wallet (pengirim)</label>
+  <input id="from" placeholder="0x..." spellcheck="false" autocomplete="off">
+  <button id="btnScanFrom" class="sec">Scan QR alamat</button>
+  <label for="to">Alamat tujuan</label><input id="to" placeholder="0x..." spellcheck="false" autocomplete="off">
+  <label for="value">Jumlah (<span id="sym">BNB</span>)</label><input id="value" inputmode="decimal" value="0">
+  <label for="data">Data (hex, kosongkan untuk transfer biasa)</label><textarea id="data" placeholder="0x" spellcheck="false"></textarea>
+  <button id="btnBuild">Buat transaksi</button>
+  <div id="unsBox" hidden>
+    <label>Scan QR ini dengan cold wallet (tab Scan / Tempel)</label>
+    <div id="unsQr" class="qr"></div>
+    <div id="unsOut" class="mono"></div>
+    <button id="btnCopyUns" class="sec">Salin</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Kirim hasil tanda tangan</h2>
+  <button id="btnScanSig" style="margin-top:0">Scan QR hasil tanda tangan</button><button id="btnStop" class="sec" hidden>Batal</button>
+  <div id="scanBox" hidden><video id="vid" muted playsinline></video><p id="scanProg" class="sub"></p></div>
+  <label for="rawIn">Atau tempel signed raw tx</label>
+  <textarea id="rawIn" spellcheck="false"></textarea>
+  <button id="btnCheck" class="sec">Periksa</button>
+  <div id="chk" hidden>
+    <div id="chkBody"></div><div id="chkWarn"></div>
+    <button id="btnSend">Kirim ke jaringan</button>
+  </div>
+  <div id="res" class="mono" hidden></div>
+</div>
+</main>
+<div id="toast" class="toast"></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

@@ -2,15 +2,18 @@
   "name": "coldwallet-evm",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "build": "node build.js" },
+  "scripts": {
+    "build": "node build.js"
+  },
   "dependencies": {
-    "ethers": "6.13.4",
-    "qrcode-generator": "1.4.4"
+    "ethers": "^6.13.4",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^1.4.4"
   },
   "devDependencies": {
-    "esbuild": "0.24.0",
-    "@capacitor/core": "6.1.2",
+    "@capacitor/android": "6.1.2",
     "@capacitor/cli": "6.1.2",
-    "@capacitor/android": "6.1.2"
+    "@capacitor/core": "6.1.2",
+    "esbuild": "^0.24.0"
   }
 }
