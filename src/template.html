@@ -4,109 +4,148 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: mediastream:;">
+<meta name="color-scheme" content="dark light">
 <title>Cold Wallet EVM</title>
 <style>/*CSS*/</style>
 </head>
 <body>
-<main>
-<h1>Cold Wallet EVM</h1>
-<p class="sub">Semua jaringan EVM. Kunci hanya di memori, tidak pernah disimpan atau dikirim.</p>
-<div id="net" class="net"></div>
 
-<div class="card">
-  <h2>Buat atau buka wallet</h2>
-  <button id="btnNew" style="margin-top:0">Buat wallet baru</button>
-  <label for="importIn">Import: mnemonic 12/24 kata atau private key</label>
-  <textarea id="importIn" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-  <label for="idx">Index akun (jalur m/44'/60'/0'/0/N)</label>
-  <input id="idx" type="number" min="0" value="0" inputmode="numeric">
-  <button id="btnImport" class="sec">Buka wallet</button>
+<!-- ===== Layar awal ===== -->
+<div id="welcome" class="screen">
+  <div class="hero">
+    <div class="logo"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><rect x="9" y="10.5" width="6" height="5" rx="1"/><path d="M10.5 10.5V9a1.5 1.5 0 013 0v1.5"/></svg></div>
+    <h1>Cold Wallet</h1>
+    <p class="lead">Dompet EVM offline. Kunci dibuat dan dipakai di perangkat ini saja, tidak pernah disimpan dan tidak pernah dikirim.</p>
+    <span class="pill js-net"><i></i><b>Memeriksa…</b></span>
+  </div>
+  <div class="warn js-netwarn" hidden></div>
+  <button id="btnNew" class="full">Buat wallet baru</button>
+  <button id="btnShowImport" class="sec full">Import wallet</button>
+  <div id="importWrap" class="card" hidden style="margin-top:14px">
+    <label for="importIn" style="margin-top:0">Mnemonic 12/24 kata, atau private key</label>
+    <textarea id="importIn" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <label for="idx">Index akun (m/44'/60'/0'/0/N)</label>
+    <input id="idx" type="number" min="0" value="0" inputmode="numeric">
+    <button id="btnImport" class="full">Buka wallet</button>
+  </div>
+  <ul class="chips"><li>Tanpa internet</li><li>Semua jaringan EVM</li><li>Scan QR</li><li>Kunci hanya di memori</li></ul>
 </div>
 
-<div id="walletBox" class="card" hidden>
-  <h2>Alamat wallet</h2>
-  <div id="addr" class="mono"></div>
-  <div id="addrQr" class="qr"></div>
-  <button id="btnCopyAddr" class="sec">Salin alamat</button>
-  <label>Mnemonic (backup di kertas, jangan difoto)</label>
-  <div id="mnemonicOut" class="mono"></div>
-  <div id="backupWarn" class="warn" hidden>Catat 12 kata di atas di kertas sekarang. Kalau aplikasi ditutup, kata-kata ini tidak bisa ditampilkan lagi dan dana tidak bisa dipulihkan.</div>
-  <button id="btnRevealKey" class="sec">Tampilkan / sembunyikan private key</button>
-  <div id="pkOut" class="mono"></div>
-  <button id="btnLock" class="danger">Kunci dan hapus dari memori</button>
+<!-- ===== Setelah wallet terbuka ===== -->
+<div id="shell" hidden>
+  <header class="top">
+    <div class="who"><span class="av"></span><div><small>Wallet aktif</small><b id="hdrAddr"></b></div></div>
+    <span class="pill js-net"><i></i><b>…</b></span>
+    <button class="icon sec js-lock" aria-label="Kunci wallet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></button>
+  </header>
+  <div class="warn js-netwarn banner" hidden></div>
+
+  <main class="shellmain">
+    <!-- Dompet -->
+    <section id="view-wallet" class="view">
+      <div class="card">
+        <h2>Alamat untuk menerima</h2>
+        <div id="addr" class="addrbig"></div>
+        <div id="addrQr" class="qr"></div>
+        <button id="btnCopyAddr" class="full sec">Salin alamat</button>
+      </div>
+      <div class="card">
+        <h2>Backup</h2>
+        <div id="backupWarn" class="warn" hidden style="margin:0 0 10px">Catat 12 kata ini di kertas sekarang. Setelah app ditutup, kata-kata ini tidak bisa ditampilkan lagi dan dana tidak bisa dipulihkan.</div>
+        <div id="mnemonicOut" class="words veil" title="Ketuk untuk menampilkan"></div>
+        <p class="sub" style="margin:8px 0 0">Ketuk kata-kata di atas untuk menampilkan. Jangan difoto.</p>
+        <button id="btnRevealKey" class="sec full">Tampilkan / sembunyikan private key</button>
+        <div id="pkOut" class="mono" style="display:none"></div>
+      </div>
+      <button class="danger full js-lock">Kunci dan hapus dari memori</button>
+    </section>
+
+    <!-- Tanda tangan -->
+    <section id="view-sign" class="view" hidden>
+      <div class="seg">
+        <button data-seg="in" class="act">Scan / Tempel</button>
+        <button data-seg="tx">Manual</button>
+      </div>
+
+      <div id="seg-in" class="pane">
+        <div class="card">
+          <div class="step" style="margin-top:0"><b>1</b>Ambil transaksi</div>
+          <button id="btnScan" class="full" style="margin-top:6px">Scan QR dari perangkat online</button>
+          <button id="btnStopScan" class="sec full" hidden>Batal scan</button>
+          <div id="scanBox" hidden><video id="vid" muted playsinline></video><p id="scanProg" class="sub" style="margin-top:8px"></p></div>
+          <label for="txIn">Atau tempel transaksi (JSON / hex mentah)</label>
+          <textarea id="txIn" spellcheck="false" autocomplete="off"></textarea>
+          <button id="btnRead" class="sec full">Baca transaksi</button>
+        </div>
+        <div id="review" class="card" hidden>
+          <div class="step" style="margin-top:0"><b>2</b>Periksa dengan teliti</div>
+          <div id="rvBody"></div>
+          <div id="rvWarn"></div>
+          <button id="btnSignIn" class="full">Tanda tangani</button>
+        </div>
+        <div id="inBox" class="card" hidden>
+          <div class="step" style="margin-top:0"><b>3</b>Bawa hasilnya</div>
+          <p class="sub">Scan QR ini dari perangkat online, atau salin teksnya.</p>
+          <div id="inQr" class="qr"></div>
+          <div id="inOut" class="mono"></div>
+          <button id="btnCopyIn" class="sec full">Salin signed tx</button>
+        </div>
+      </div>
+
+      <div id="seg-tx" class="pane card" hidden>
+        <h2>Isi transaksi manual</h2>
+        <p class="sub">Ambil nonce dan harga gas dari perangkat online (explorer / RPC).</p>
+        <label for="chain" style="margin-top:0">Jaringan</label>
+        <select id="chain"></select>
+        <input id="customChain" type="number" placeholder="Chain ID" hidden inputmode="numeric" style="margin-top:8px">
+        <label for="to">Alamat tujuan</label>
+        <input id="to" placeholder="0x..." autocomplete="off" spellcheck="false">
+        <div class="row">
+          <div><label for="value">Jumlah (<span id="sym">BNB</span>)</label><input id="value" inputmode="decimal" value="0"></div>
+          <div><label for="nonce">Nonce</label><input id="nonce" type="number" min="0" inputmode="numeric"></div>
+        </div>
+        <div class="row">
+          <div><label for="gasLimit">Gas limit</label><input id="gasLimit" type="number" value="21000" inputmode="numeric"></div>
+          <div><label for="feeMode">Tipe biaya</label><select id="feeMode"><option value="legacy">Legacy</option><option value="1559">EIP-1559</option></select></div>
+        </div>
+        <div id="legacyF"><label for="gasPrice">Gas price (gwei)</label><input id="gasPrice" inputmode="decimal" value="1"></div>
+        <div id="f1559" class="row" hidden>
+          <div><label for="maxFee">Max fee (gwei)</label><input id="maxFee" inputmode="decimal" value="1"></div>
+          <div><label for="maxPrio">Priority (gwei)</label><input id="maxPrio" inputmode="decimal" value="0.1"></div>
+        </div>
+        <label for="data">Data (hex, kosong untuk transfer biasa)</label>
+        <textarea id="data" placeholder="0x" spellcheck="false"></textarea>
+        <button id="btnSign" class="full">Tanda tangani</button>
+        <div id="rawBox" hidden>
+          <label>Signed raw transaction</label>
+          <div id="rawQr" class="qr"></div>
+          <div id="rawOut" class="mono"></div>
+          <button id="btnCopyRaw" class="sec full">Salin raw tx</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pesan -->
+    <section id="view-msg" class="view" hidden>
+      <div class="card">
+        <h2>Tanda tangani pesan</h2>
+        <p class="sub">personal_sign, untuk login atau verifikasi kepemilikan.</p>
+        <label for="msg" style="margin-top:0">Pesan</label>
+        <textarea id="msg"></textarea>
+        <button id="btnSignMsg" class="full">Tanda tangani pesan</button>
+        <div id="sigOut" class="mono"></div>
+        <button id="btnCopySig" class="sec full">Salin signature</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bar" aria-label="Menu">
+    <button data-nav="wallet" class="act"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/></svg>Dompet</button>
+    <button data-nav="sign"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11a2.1 2.1 0 00-3-3L5 16z"/><path d="M14 7l3 3"/></svg>Tanda tangan</button>
+    <button data-nav="msg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Pesan</button>
+  </nav>
 </div>
 
-<div id="signBox" hidden>
-  <div class="tabs">
-    <button data-tab="in" class="act">Scan / Tempel</button>
-    <button data-tab="tx">Manual</button>
-    <button data-tab="msg">Pesan</button>
-  </div>
-
-  <div id="tab-in" class="tab card">
-    <h2>Transaksi masuk</h2>
-    <p class="sub">Scan QR dari perangkat online, atau tempel transaksi (JSON atau hex yang belum ditandatangani).</p>
-    <button id="btnScan" style="margin-top:0">Scan QR</button><button id="btnStopScan" class="sec" hidden>Batal</button>
-    <div id="scanBox" hidden><video id="vid" muted playsinline></video><p id="scanProg" class="sub"></p></div>
-    <label for="txIn">Atau tempel transaksi</label>
-    <textarea id="txIn" spellcheck="false" autocomplete="off"></textarea>
-    <button id="btnRead" class="sec">Baca transaksi</button>
-    <div id="review" hidden>
-      <h2 style="margin-top:16px">Periksa dulu</h2>
-      <div id="rvBody"></div>
-      <div id="rvWarn"></div>
-      <button id="btnSignIn">Tanda tangani</button>
-    </div>
-    <div id="inBox" hidden>
-      <label>Hasil tanda tangan: scan QR ini dari perangkat online, atau salin</label>
-      <div id="inQr" class="qr"></div>
-      <div id="inOut" class="mono"></div>
-      <button id="btnCopyIn" class="sec">Salin</button>
-    </div>
-  </div>
-
-  <div id="tab-tx" class="tab card" hidden>
-    <h2>Tanda tangani transaksi</h2>
-    <p class="sub">Ambil nonce dan harga gas dari perangkat online (explorer / RPC), isi di sini, lalu bawa hasil tanda tangan ke perangkat online untuk broadcast.</p>
-    <label for="chain">Jaringan</label>
-    <select id="chain"></select>
-    <input id="customChain" type="number" placeholder="Chain ID" hidden inputmode="numeric">
-    <label for="to">Alamat tujuan (kontrak atau wallet)</label>
-    <input id="to" placeholder="0x..." autocomplete="off" spellcheck="false">
-    <div class="row">
-      <div><label for="value">Jumlah (<span id="sym">BNB</span>)</label><input id="value" inputmode="decimal" value="0"></div>
-      <div><label for="nonce">Nonce</label><input id="nonce" type="number" min="0" inputmode="numeric"></div>
-    </div>
-    <div class="row">
-      <div><label for="gasLimit">Gas limit</label><input id="gasLimit" type="number" value="21000" inputmode="numeric"></div>
-      <div><label for="feeMode">Tipe biaya</label><select id="feeMode"><option value="legacy">Legacy (gas price)</option><option value="1559">EIP-1559</option></select></div>
-    </div>
-    <div id="legacyF"><label for="gasPrice">Gas price (gwei)</label><input id="gasPrice" inputmode="decimal" value="1"></div>
-    <div id="f1559" class="row" hidden>
-      <div><label for="maxFee">Max fee (gwei)</label><input id="maxFee" inputmode="decimal" value="1"></div>
-      <div><label for="maxPrio">Priority fee (gwei)</label><input id="maxPrio" inputmode="decimal" value="0.1"></div>
-    </div>
-    <label for="data">Data (hex, kosongkan untuk transfer biasa)</label>
-    <textarea id="data" placeholder="0x" spellcheck="false"></textarea>
-    <button id="btnSign">Tanda tangani</button>
-    <div id="rawBox" hidden>
-      <label>Signed raw transaction</label>
-      <div id="rawOut" class="mono"></div>
-      <div id="rawQr" class="qr"></div>
-      <button id="btnCopyRaw" class="sec">Salin raw tx</button>
-    </div>
-  </div>
-
-  <div id="tab-msg" class="tab card" hidden>
-    <h2>Tanda tangani pesan (personal_sign)</h2>
-    <label for="msg">Pesan</label>
-    <textarea id="msg"></textarea>
-    <button id="btnSignMsg">Tanda tangani pesan</button>
-    <div id="sigOut" class="mono"></div>
-    <button id="btnCopySig" class="sec">Salin signature</button>
-  </div>
-</div>
-</main>
 <div id="toast" class="toast"></div>
 <script>/*BUNDLE*/</script>
 </body>

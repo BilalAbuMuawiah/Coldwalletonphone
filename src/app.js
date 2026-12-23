@@ -1,8 +1,10 @@
 import { Wallet, HDNodeWallet, Mnemonic, Transaction, parseEther, parseUnits, isAddress, getAddress, formatEther } from "ethers";
+import { Network } from "@capacitor/network";
 import { showFrames, clearFrames, startScan, stopScan } from "./qrio.js";
 
 const $ = (id) => document.getElementById(id);
 let wallet = null; // hanya di memori, tidak pernah disimpan
+let pending = null;
 
 const CHAINS = {
   56: ["BNB Smart Chain", "BNB", "legacy"],
@@ -40,14 +42,56 @@ async function copy(text) {
   }
 }
 
+const chunkAddr = (a) => a.slice(0, 2) + " " + a.slice(2).match(/.{1,4}/g).join(" ");
+
+function renderWords(mnemonic) {
+  const box = $("mnemonicOut");
+  box.replaceChildren();
+  box.classList.add("veil");
+  if (!mnemonic) {
+    box.classList.remove("veil");
+    const p = document.createElement("span");
+    p.style.gridColumn = "1 / -1";
+    p.textContent = "Wallet dibuka dari private key: tidak ada mnemonic.";
+    box.append(p);
+    return;
+  }
+  mnemonic.split(" ").forEach((w, i) => {
+    const s = document.createElement("span");
+    const n = document.createElement("em");
+    n.textContent = i + 1;
+    s.append(n, w);
+    box.append(s);
+  });
+}
+$("mnemonicOut").onclick = () => $("mnemonicOut").classList.remove("veil");
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + name));
+  document.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("act", b.dataset.nav === name));
+  if (name !== "sign") hideScan();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("[data-nav]").forEach((b) => (b.onclick = () => showView(b.dataset.nav)));
+document.querySelectorAll("[data-seg]").forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll("[data-seg]").forEach((x) => x.classList.toggle("act", x === b));
+    document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.id !== "seg-" + b.dataset.seg));
+    if (b.dataset.seg !== "in") hideScan();
+  };
+});
+
 function setWallet(w, mnemonic) {
   wallet = w;
-  $("addr").textContent = w.address;
+  $("addr").textContent = chunkAddr(w.address);
+  $("hdrAddr").textContent = w.address.slice(0, 6) + "…" + w.address.slice(-4);
   drawQR($("addrQr"), w.address);
-  $("mnemonicOut").textContent = mnemonic || "(import private key: tidak ada mnemonic)";
-  $("walletBox").hidden = false;
-  $("signBox").hidden = false;
-  $("walletBox").scrollIntoView({ behavior: "smooth" });
+  renderWords(mnemonic);
+  $("pkOut").textContent = "";
+  $("pkOut").style.display = "none";
+  $("welcome").hidden = true;
+  $("shell").hidden = false;
+  showView("wallet");
 }
 
 function derive(phrase, index) {
@@ -55,24 +99,42 @@ function derive(phrase, index) {
   return HDNodeWallet.fromMnemonic(m, `m/44'/60'/0'/0/${index}`);
 }
 
-// ---- Online indicator
-function net() {
-  const on = navigator.onLine;
-  $("net").className = "net " + (on ? "on" : "off");
-  $("net").textContent = on
-    ? "Perangkat TERHUBUNG internet. Nyalakan mode pesawat sebelum membuat / membuka kunci."
-    : "Offline. Aman untuk membuat dan menandatangani.";
+// ---- Indikator jaringan (status asli perangkat via plugin native)
+let online = true;
+function renderNet(st) {
+  online = !!st.connected;
+  const type = { wifi: "Wi-Fi", cellular: "data seluler" }[st.connectionType] || "";
+  document.querySelectorAll(".js-net").forEach((el) => {
+    el.className = "pill js-net " + (online ? "on" : "off");
+    el.querySelector("b").textContent = online ? "ONLINE" + (type ? " · " + type : "") : "OFFLINE";
+  });
+  document.querySelectorAll(".js-netwarn").forEach((el) => {
+    el.hidden = !online;
+    el.textContent = "Perangkat ini terhubung ke jaringan" + (type ? " (" + type + ")" : "") + ". Untuk cold wallet yang benar, nyalakan mode pesawat dan matikan Wi-Fi/Bluetooth sebelum membuat atau membuka wallet.";
+  });
 }
+async function net() {
+  try { renderNet(await Network.getStatus()); }
+  catch { renderNet({ connected: navigator.onLine, connectionType: "unknown" }); }
+}
+try { Network.addListener("networkStatusChange", renderNet); } catch {}
 addEventListener("online", net);
 addEventListener("offline", net);
+setInterval(net, 2000);
 
 // ---- Create / import
+$("btnShowImport").onclick = () => ($("importWrap").hidden = !$("importWrap").hidden);
+function okOnline() {
+  return !online || confirm("Perangkat ini masih online. Kunci yang dibuat/dibuka di perangkat online lebih berisiko. Lanjut juga?");
+}
 $("btnNew").onclick = () => {
+  if (!okOnline()) return;
   const w = Wallet.createRandom(); // crypto.getRandomValues
   setWallet(w, w.mnemonic.phrase);
   $("backupWarn").hidden = false;
 };
 $("btnImport").onclick = () => {
+  if (!okOnline()) return;
   try {
     const idx = parseInt($("idx").value || "0", 10);
     const v = $("importIn").value.trim();
@@ -93,20 +155,24 @@ $("btnCopyAddr").onclick = () => wallet && copy(wallet.address);
 $("btnRevealKey").onclick = () => {
   if (!wallet) return;
   const el = $("pkOut");
-  el.textContent = el.textContent ? "" : wallet.privateKey;
+  const show = el.style.display === "none";
+  el.textContent = show ? wallet.privateKey : "";
+  el.style.display = show ? "block" : "none";
 };
-$("btnLock").onclick = () => {
+function lock() {
   wallet = null;
-  ["mnemonicOut", "pkOut", "addr", "rawOut", "sigOut"].forEach((i) => ($(i).textContent = ""));
+  pending = null;
   stopScan($("vid"));
   [$("addrQr"), $("rawQr"), $("inQr")].forEach(clearFrames);
-  ["scanBox", "review", "inBox", "rawBox"].forEach((i) => ($(i).hidden = true));
-  ["txIn", "inOut", "rvBody", "rvWarn"].forEach((i) => ($(i).value = $(i).textContent = ""));
-  pending = null;
-  $("walletBox").hidden = true;
-  $("signBox").hidden = true;
+  ["addr", "hdrAddr", "pkOut", "rawOut", "sigOut", "inOut", "rvBody", "rvWarn"].forEach((i) => ($(i).textContent = ""));
+  $("mnemonicOut").replaceChildren();
+  ["txIn", "msg", "importIn"].forEach((i) => ($(i).value = ""));
+  ["scanBox", "review", "inBox", "rawBox", "backupWarn", "importWrap"].forEach((i) => ($(i).hidden = true));
+  $("shell").hidden = true;
+  $("welcome").hidden = false;
   toast("Wallet dikunci, kunci dihapus dari memori");
-};
+}
+document.querySelectorAll(".js-lock").forEach((b) => (b.onclick = lock));
 
 // ---- Sign tx
 function fillChains() {
@@ -192,8 +258,6 @@ $("btnCopySig").onclick = () => copy($("sigOut").textContent);
 
 
 // ---- Transaksi masuk (scan / tempel)
-let pending = null;
-
 const big = (v, name) => {
   if (v === undefined || v === null || v === "") return undefined;
   try { return BigInt(v); } catch { throw new Error(`Field ${name} tidak valid`); }
@@ -368,15 +432,6 @@ $("btnSignIn").onclick = async () => {
   }
 };
 $("btnCopyIn").onclick = () => copy($("inOut").textContent);
-
-// ---- Tabs
-document.querySelectorAll("[data-tab]").forEach((b) => {
-  b.onclick = () => {
-    document.querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("act", x === b));
-    document.querySelectorAll(".tab").forEach((t) => (t.hidden = t.id !== "tab-" + b.dataset.tab));
-    if (b.dataset.tab !== "in") hideScan();
-  };
-});
 
 fillChains();
 net();
