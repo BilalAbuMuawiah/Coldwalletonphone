@@ -4,48 +4,153 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: mediastream:; connect-src https:;">
-<title>Pendamping Cold Wallet (online)</title>
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Buat transaksi EVM untuk cold wallet dan kirim hasil tanda tangannya ke jaringan. Tanpa server, tanpa kunci privat.">
+<title>Cold Wallet Companion: buat dan kirim transaksi EVM</title>
 <style>/*CSS*/</style>
 </head>
 <body>
-<main>
-<h1>Pendamping Cold Wallet</h1>
-<p class="sub">Dipakai di perangkat online. Halaman ini tidak pernah memegang kunci: hanya membuat transaksi mentah dan mengirim hasil tanda tangan.</p>
-
-<div class="card">
-  <h2>1. Buat transaksi</h2>
-  <label for="chain">Jaringan</label><select id="chain"></select>
-  <label for="rpc">RPC (bisa diganti kalau mati)</label><input id="rpc" spellcheck="false">
-  <label for="from">Alamat cold wallet (pengirim)</label>
-  <input id="from" placeholder="0x..." spellcheck="false" autocomplete="off">
-  <button id="btnScanFrom" class="sec">Scan QR alamat</button>
-  <label for="to">Alamat tujuan</label><input id="to" placeholder="0x..." spellcheck="false" autocomplete="off">
-  <label for="value">Jumlah (<span id="sym">BNB</span>)</label><input id="value" inputmode="decimal" value="0">
-  <label for="data">Data (hex, kosongkan untuk transfer biasa)</label><textarea id="data" placeholder="0x" spellcheck="false"></textarea>
-  <button id="btnBuild">Buat transaksi</button>
-  <div id="unsBox" hidden>
-    <label>Scan QR ini dengan cold wallet (tab Scan / Tempel)</label>
-    <div id="unsQr" class="qr"></div>
-    <div id="unsOut" class="mono"></div>
-    <button id="btnCopyUns" class="sec">Salin</button>
+<header class="sitebar"><div class="sitebar-in">
+  <div class="brand">
+    <span class="lg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+    <div><b>Cold Wallet Companion</b><small>Buat transaksi · kirim ke jaringan</small></div>
   </div>
-</div>
+  <span id="netpill" class="pill"><i></i><b>Memeriksa…</b></span>
+</div></header>
 
-<div class="card">
-  <h2>2. Kirim hasil tanda tangan</h2>
-  <button id="btnScanSig" style="margin-top:0">Scan QR hasil tanda tangan</button><button id="btnStop" class="sec" hidden>Batal</button>
-  <div id="scanBox" hidden><video id="vid" muted playsinline></video><p id="scanProg" class="sub"></p></div>
-  <label for="rawIn">Atau tempel signed raw tx</label>
-  <textarea id="rawIn" spellcheck="false"></textarea>
-  <button id="btnCheck" class="sec">Periksa</button>
-  <div id="chk" hidden>
-    <div id="chkBody"></div><div id="chkWarn"></div>
-    <button id="btnSend">Kirim ke jaringan</button>
+<nav class="steps" id="steps" aria-label="Langkah">
+  <button data-step="1" class="act">1. Buat transaksi</button>
+  <button data-step="2">2. Tanda tangan &amp; kirim</button>
+</nav>
+
+<main class="site">
+  <div class="intro">
+    <h1>Kirim dari cold wallet, tanpa membawa kuncinya online</h1>
+    <p>Halaman ini hanya menyiapkan transaksi dan mengirim hasil tanda tangan. Kunci privat tetap di perangkat cold wallet kamu.</p>
+    <ul class="flow">
+      <li><b>1</b>Buat transaksi di sini</li>
+      <li><b>2</b>Scan dengan cold wallet, tanda tangani</li>
+      <li><b>3</b>Scan hasilnya, kirim</li>
+    </ul>
   </div>
-  <div id="res" class="mono" hidden></div>
-</div>
+
+  <div class="layout">
+    <!-- ===== Kolom 1 ===== -->
+    <section id="col1" class="col">
+      <div class="card">
+        <h2><span class="n">1</span>Jaringan</h2>
+        <select id="chain" aria-label="Jaringan"></select>
+        <div id="chainInfo" class="hint"></div>
+        <details id="customBox">
+          <summary>RPC dan jaringan custom</summary>
+          <div>
+            <label for="rpcOverride">RPC sendiri untuk jaringan ini (opsional)</label>
+            <input id="rpcOverride" placeholder="https://..." spellcheck="false" autocomplete="off">
+            <label style="margin-top:18px">Tambah jaringan EVM lain</label>
+            <div class="row"><input id="cName" placeholder="Nama"><input id="cId" type="number" placeholder="Chain ID" inputmode="numeric"></div>
+            <input id="cRpc" placeholder="RPC https://..." style="margin-top:8px" spellcheck="false">
+            <div class="row" style="margin-top:8px"><input id="cSym" placeholder="Simbol (ETH)"><input id="cExp" placeholder="Explorer https://..." spellcheck="false"></div>
+            <button id="btnAddChain" class="sec">Simpan jaringan</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2><span class="n">2</span>Pengirim</h2>
+        <label for="from" style="margin-top:0">Alamat cold wallet</label>
+        <input id="from" placeholder="0x..." spellcheck="false" autocomplete="off">
+        <div class="inline" style="margin-top:10px">
+          <button id="btnScanFrom" class="sec" style="flex:1">Scan QR alamat</button>
+          <button id="btnPasteFrom" class="sec" style="flex:1">Tempel</button>
+        </div>
+        <div id="bal" class="bal"></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="n">3</span>Transaksi</h2>
+        <label for="asset" style="margin-top:0">Jenis</label>
+        <select id="asset">
+          <option value="native">Kirim koin utama</option>
+          <option value="token">Kirim token ERC-20</option>
+          <option value="call">Panggil kontrak (data kustom)</option>
+        </select>
+        <div id="tokenBox" hidden>
+          <label for="token">Alamat kontrak token</label>
+          <input id="token" placeholder="0x..." spellcheck="false" autocomplete="off">
+          <div id="tokenInfo" class="bal"></div>
+        </div>
+        <label for="to" id="toLabel">Alamat penerima</label>
+        <input id="to" placeholder="0x..." spellcheck="false" autocomplete="off">
+        <label for="amount" id="amtLabel">Jumlah</label>
+        <div class="inline"><input id="amount" inputmode="decimal" placeholder="0.0"><button id="btnMax" class="sec">Maks</button></div>
+        <div id="callBox" hidden>
+          <label for="calldata">Data (hex)</label>
+          <textarea id="calldata" placeholder="0x..." spellcheck="false"></textarea>
+        </div>
+        <details>
+          <summary>Pengaturan lanjutan</summary>
+          <div>
+            <div class="row">
+              <div><label for="nonceO">Nonce</label><input id="nonceO" type="number" min="0" placeholder="otomatis" inputmode="numeric"></div>
+              <div><label for="gasO">Gas limit</label><input id="gasO" type="number" min="21000" placeholder="otomatis" inputmode="numeric"></div>
+            </div>
+            <div class="row">
+              <div><label for="feeMode">Tipe biaya</label><select id="feeMode"><option value="auto">Otomatis</option><option value="legacy">Legacy</option><option value="1559">EIP-1559</option></select></div>
+              <div><label for="feeO">Harga gas (gwei)</label><input id="feeO" inputmode="decimal" placeholder="otomatis"></div>
+            </div>
+          </div>
+        </details>
+        <button id="btnBuild" class="full">Buat transaksi</button>
+      </div>
+    </section>
+
+    <!-- ===== Kolom 2 ===== -->
+    <section id="col2" class="col" hidden>
+      <div class="card">
+        <h2><span class="n">A</span>Untuk ditandatangani</h2>
+        <div id="outEmpty" class="empty">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4"/></svg>
+          Belum ada transaksi. Isi form di langkah 1 lalu tekan Buat transaksi.
+        </div>
+        <div id="outBox" hidden>
+          <div id="sum"></div>
+          <p class="hint" style="text-align:center">Buka cold wallet, tab Tanda tangan, Scan QR, lalu arahkan kamera ke QR ini.</p>
+          <div id="unsQr" class="qr"></div>
+          <details><summary>Lihat / salin sebagai teks</summary><div><div id="unsOut" class="mono"></div><button id="btnCopyUns" class="sec full">Salin transaksi</button></div></details>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="n">B</span>Hasil tanda tangan</h2>
+        <button id="btnScanSig" class="full" style="margin-top:0">Scan QR dari cold wallet</button>
+        <label for="rawIn">Atau tempel signed raw tx</label>
+        <textarea id="rawIn" spellcheck="false" placeholder="0x..."></textarea>
+        <button id="btnCheck" class="sec full">Periksa</button>
+        <div id="chk" hidden style="margin-top:14px">
+          <div id="chkBody"></div><div id="chkWarn"></div>
+          <button id="btnSend" class="full">Kirim ke jaringan</button>
+        </div>
+        <div id="res" hidden style="margin-top:14px"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <span>Tidak ada server: semua proses berjalan di browser kamu. Yang dihubungi hanya RPC jaringan.</span>
+    <span>Halaman ini tidak pernah meminta kunci privat atau mnemonic. Kalau ada yang memintanya, jangan isi.</span>
+    <span>Daftar RPC publik bisa mati sewaktu-waktu. Kalau gagal, isi RPC sendiri di bagian Jaringan.</span>
+  </div>
 </main>
-<div id="toast" class="toast"></div>
+
+<div id="scanModal" class="modal" hidden>
+  <div class="box">
+    <h2 id="scanTitle">Scan QR</h2>
+    <video id="vid" muted playsinline></video>
+    <p id="scanProg" class="sub" style="margin-top:8px"></p>
+    <button id="btnStop" class="sec full">Batal</button>
+  </div>
+</div>
+<div id="toast" class="toast" style="bottom:24px"></div>
 <script>/*BUNDLE*/</script>
 </body>
 </html>
